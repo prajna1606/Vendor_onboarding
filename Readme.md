@@ -1,4 +1,4 @@
-# Vendor Onboarding Automator (PS-2)
+# Vendor Onboarding Automator
 
 An automated vendor onboarding workflow that validates compliance documents, tax registration IDs, and bank-to-payee consistency. It combines deterministic guardrails with Grok API semantic risk review and automated vendor follow-up drafting.
 
