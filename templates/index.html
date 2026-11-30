@@ -1,0 +1,119 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>vendor-onboarding</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; background: #f8fafc; color: #0f172a; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .card { background: white; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-top: 10px; }
+    input, select { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    .row { display: flex; gap: 12px; margin-top: 8px; align-items: center; }
+    button { margin-top: 12px; padding: 8px 14px; border-radius: 6px; border: none; background: #0f172a; color: white; cursor: pointer; font-weight: 600; }
+    button.secondary { background: #e2e8f0; color: #0f172a; margin-left: 8px; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .APPROVED { background: #dcfce7; color: #166534; }
+    .PENDING { background: #fef9c3; color: #854d0e; }
+    .REJECTED { background: #fee2e2; color: #991b1b; }
+    .stage { border-left: 3px solid #94a3b8; padding-left: 10px; margin: 8px 0; font-size: 14px; }
+    .pass { border-color: #16a34a; } .warn { border-color: #ca8a04; } .fail { border-color: #dc2626; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; }
+  </style>
+</head>
+<body>
+  <h2>vendor-onboarding</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Submission Input</h3>
+      <label>Vendor Legal Name</label>
+      <input id="vendor_name" placeholder="e.g. Aether Cloud Systems Pvt Ltd" />
+      <label>Country</label>
+      <select id="country"><option value="IN">IN</option><option value="US">US</option></select>
+      <label>Tax ID (GSTIN/PAN or EIN)</label>
+      <input id="tax_id" placeholder="e.g. 29AABCA1234F1Z5" />
+      <label>Bank Account Holder</label>
+      <input id="bank_account_holder" placeholder="e.g. Aether Cloud Systems Private Limited" />
+      <label>Bank Country</label>
+      <select id="bank_country"><option value="IN">IN</option><option value="US">US</option></select>
+      <div class="row">
+        <label><input type="checkbox" id="has_tax_certificate" checked /> Tax Cert Attached</label>
+        <label><input type="checkbox" id="has_bank_proof" checked /> Bank Proof Attached</label>
+      </div>
+      <label>Notes</label>
+      <input id="notes" placeholder="Optional context" />
+      <button onclick="runCheck()">Run Onboarding Check</button>
+      <button type="button" class="secondary" onclick="clearForm()">Clear Form</button>
+    </div>
+
+    <div class="card">
+      <h3>Live Stage Execution</h3>
+      <div id="liveResult">Run a submission to see step-by-step execution.</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: 20px;">
+    <h3>Run History Dashboard</h3>
+    <table>
+      <thead><tr><th>ID</th><th>Time</th><th>Vendor</th><th>Status</th><th>Summary</th></tr></thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    function clearForm() {
+      vendor_name.value = "";
+      country.value = "IN";
+      tax_id.value = "";
+      bank_account_holder.value = "";
+      bank_country.value = "IN";
+      has_tax_certificate.checked = true;
+      has_bank_proof.checked = true;
+      notes.value = "";
+      liveResult.innerHTML = "Run a submission to see step-by-step execution.";
+    }
+
+    async function runCheck() {
+      const body = {
+        vendor_name: vendor_name.value,
+        country: country.value,
+        tax_id: tax_id.value,
+        bank_account_holder: bank_account_holder.value,
+        bank_country: bank_country.value,
+        has_tax_certificate: has_tax_certificate.checked,
+        has_bank_proof: has_bank_proof.checked,
+        notes: notes.value
+      };
+      const res = await fetch('/api/onboard', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      renderResult(data);
+      refreshHistory();
+    }
+
+    function renderResult(data) {
+      const stagesHtml = data.stages.map(s =>
+        `<div class="stage ${s.status}"><strong>${s.stage}</strong>: ${s.detail}</div>`
+      ).join('');
+      liveResult.innerHTML = `
+        <div><span class="badge ${data.decision}">${data.decision}</span> <strong>${data.vendor_name}</strong></div>
+        <div style="margin-top:10px;">${stagesHtml}</div>
+        <p style="font-size:13px;"><strong>Decision Reason:</strong> ${data.reasoning}</p>
+        <p style="font-size:13px;"><strong>Follow-Up Draft:</strong> ${data.followup_message}</p>
+      `;
+    }
+
+    async function refreshHistory() {
+      const res = await fetch('/api/runs');
+      const rows = await res.json();
+      historyBody.innerHTML = rows.map(r =>
+        `<tr><td>${r.id}</td><td>${r.timestamp}</td><td>${r.vendor_name}</td><td><span class="badge ${r.decision}">${r.decision}</span></td><td>${r.reasoning}</td></tr>`
+      ).join('');
+    }
+  </script>
+</body>
+</html>
